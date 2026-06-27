@@ -48,6 +48,7 @@ import java.util.Locale;
 public class DesktopLauncher {
 
 	public static void main (String[] args) {
+		System.out.println("=== ISOMETRIC PIXEL DUNGEON DEV ===");
 
 		if (!DesktopLaunchValidator.verifyValidJVMState(args)){
 			return;
