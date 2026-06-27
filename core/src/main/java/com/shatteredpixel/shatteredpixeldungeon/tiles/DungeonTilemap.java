@@ -30,6 +30,7 @@ import com.watabou.noosa.tweeners.AlphaTweener;
 import com.watabou.utils.GameMath;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.PointF;
+import com.watabou.utils.RectF;
 
 public abstract class DungeonTilemap extends Tilemap {
 
@@ -42,11 +43,22 @@ public abstract class DungeonTilemap extends Tilemap {
 	}
 
 	@Override
-	//we need to retain two arrays, map is the dungeon tilemap which we can reference.
-	// Data is our own internal image representation of the tiles, which may differ.
 	public void map(int[] data, int cols) {
 		map = data;
+
 		super.map(new int[data.length], cols);
+
+		int rows = data.length / cols;
+
+		width =
+				(cols + rows - 1)
+						* IsometricProjection.HALF_WIDTH
+						+ IsometricProjection.TILE_WIDTH;
+
+		height =
+				(cols + rows - 1)
+						* IsometricProjection.HALF_HEIGHT
+						+ IsometricProjection.TILE_HEIGHT;
 	}
 
 	@Override
@@ -79,33 +91,97 @@ public abstract class DungeonTilemap extends Tilemap {
 		return screenToTile(x, y, false);
 	}
 
-	public int screenToTile(int x, int y, boolean wallAssist ) {
-		PointF p = camera().screenToCamera( x, y ).
-			offset( this.point().negate() ).
-			invScale( SIZE );
-		
-		//snap to the edges of the tilemap
-		p.x = GameMath.gate(0, p.x, Dungeon.level.width()-0.001f);
-		p.y = GameMath.gate(0, p.y, Dungeon.level.height()-0.001f);
+	public int screenToTile(int x, int y, boolean wallAssist) {
 
-		int cell = (int)p.x + (int)p.y * Dungeon.level.width();
+		PointF worldPoint = camera().screenToCamera(x, y);
 
-		//wall assist is used to make raised perspective tapping a bit easier.
-		// If the pressed tile is a wall tile, the tap can be 'bumped' down into a none-wall tile.
-		// currently this happens if the bottom 1/4 of the wall tile is pressed.
-		if (wallAssist
-				&& map != null
-				&& isWallAssistable(cell)){
+		worldPoint.offset(this.point().negate());
 
-			if (cell + mapWidth < size
-					&& p.y % 1 >= 0.75f
-					&& !isWallAssistable(cell + mapWidth)){
-				cell += mapWidth;
-			}
+		PointF gridPoint = IsometricProjection.worldToGrid(
+				worldPoint.x,
+				worldPoint.y,
+				Dungeon.level.height()
+		);
 
-		}
+		int column = (int)Math.floor(gridPoint.x);
+		int row = (int)Math.floor(gridPoint.y);
+
+		column = Math.max(
+				0,
+				Math.min(column, Dungeon.level.width() - 1)
+		);
+
+		row = Math.max(
+				0,
+				Math.min(row, Dungeon.level.height() - 1)
+		);
+
+		int cell = column + row * Dungeon.level.width();
 
 		return cell;
+	}
+
+	@Override
+	protected void updateVerticesForCell(
+			float[] vertices,
+			int pos,
+			float ignoredX1,
+			float ignoredY1,
+			float ignoredX2,
+			float ignoredY2,
+			RectF uv
+	) {
+		int column = pos % mapWidth;
+		int row = pos / mapWidth;
+
+		PointF world = IsometricProjection.gridToWorld(
+				column,
+				row,
+				mapHeight
+		);
+
+		float left = world.x;
+		float top = world.y;
+
+		float centerX = left + IsometricProjection.HALF_WIDTH;
+		float centerY = top + IsometricProjection.HALF_HEIGHT;
+
+		float right = left + IsometricProjection.TILE_WIDTH;
+		float bottom = top + IsometricProjection.TILE_HEIGHT;
+
+		/*
+		 * Ordre des quatre sommets :
+		 *
+		 *          0
+		 *        /   \
+		 *       3     1
+		 *        \   /
+		 *          2
+		 */
+
+		// Sommet supérieur
+		vertices[0] = centerX;
+		vertices[1] = top;
+		vertices[2] = uv.left;
+		vertices[3] = uv.top;
+
+		// Sommet droit
+		vertices[4] = right;
+		vertices[5] = centerY;
+		vertices[6] = uv.right;
+		vertices[7] = uv.top;
+
+		// Sommet inférieur
+		vertices[8] = centerX;
+		vertices[9] = bottom;
+		vertices[10] = uv.right;
+		vertices[11] = uv.bottom;
+
+		// Sommet gauche
+		vertices[12] = left;
+		vertices[13] = centerY;
+		vertices[14] = uv.left;
+		vertices[15] = uv.bottom;
 	}
 
 	private boolean isWallAssistable(int cell){
@@ -149,27 +225,64 @@ public abstract class DungeonTilemap extends Tilemap {
 			}
 		} );
 	}
-	
-	public static PointF tileToWorld( int pos ) {
-		return new PointF( pos % Dungeon.level.width(), pos / Dungeon.level.width()  ).scale( SIZE );
-	}
-	
-	public static PointF tileCenterToWorld( int pos ) {
-		return new PointF(
-			(pos % Dungeon.level.width() + 0.5f) * SIZE,
-			(pos / Dungeon.level.width() + 0.5f) * SIZE );
+
+	public static PointF tileToWorld(int pos) {
+		int column = pos % Dungeon.level.width();
+		int row = pos / Dungeon.level.width();
+
+		return IsometricProjection.gridToWorld(
+				column,
+				row,
+				Dungeon.level.height()
+		);
 	}
 
-	public static PointF raisedTileCenterToWorld( int pos ) {
-		return new PointF(
-				(pos % Dungeon.level.width() + 0.5f) * SIZE,
-				(pos / Dungeon.level.width() + 0.1f) * SIZE );
+	public static PointF tileCenterToWorld(int pos) {
+		int column = pos % Dungeon.level.width();
+		int row = pos / Dungeon.level.width();
+
+		return IsometricProjection.gridToWorldCenter(
+				column,
+				row,
+				Dungeon.level.height()
+		);
 	}
 
-	public static int worldToTile( float x, float y, int width){
-		return (int)(x / SIZE) + ((int)(y / SIZE) * width);
+	public static PointF raisedTileCenterToWorld(int pos) {
+		PointF center = tileCenterToWorld(pos);
+
+		center.y -= IsometricProjection.HALF_HEIGHT * 0.8f;
+
+		return center;
 	}
-	
+
+	public static int worldToTile(float x, float y, int width) {
+		if (Dungeon.level == null) {
+			return 0;
+		}
+
+		PointF grid = IsometricProjection.worldToGrid(
+				x,
+				y,
+				Dungeon.level.height()
+		);
+
+		int column = (int)Math.floor(grid.x);
+		int row = (int)Math.floor(grid.y);
+
+		column = Math.max(
+				0,
+				Math.min(column, Dungeon.level.width() - 1)
+		);
+
+		row = Math.max(
+				0,
+				Math.min(row, Dungeon.level.height() - 1)
+		);
+
+		return column + row * width;
+	}
+
 	@Override
 	public boolean overlapsScreenPoint( int x, int y ) {
 		return true;

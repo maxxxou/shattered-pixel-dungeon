@@ -143,29 +143,15 @@ public class Tilemap extends Visual {
 				
 				if (needsRender(pos) && uv != null) {
 
-					vertices[0] = x1;
-					vertices[1] = y1;
-
-					vertices[2] = uv.left;
-					vertices[3] = uv.top;
-
-					vertices[4] = x2;
-					vertices[5] = y1;
-
-					vertices[6] = uv.right;
-					vertices[7] = uv.top;
-
-					vertices[8] = x2;
-					vertices[9] = y2;
-
-					vertices[10] = uv.right;
-					vertices[11] = uv.bottom;
-
-					vertices[12] = x1;
-					vertices[13] = y2;
-
-					vertices[14] = uv.left;
-					vertices[15] = uv.bottom;
+					updateVerticesForCell(
+							vertices,
+							pos,
+							x1,
+							y1,
+							x2,
+							y2,
+							uv
+					);
 
 				} else {
 
@@ -192,6 +178,43 @@ public class Tilemap extends Visual {
 
 	//private int camX, camY, camW, camH;
 	//private int topLeft, bottomRight, length;
+
+	/**
+	 * Construit les quatre sommets d'une cellule.
+	 *
+	 * Les sous-classes peuvent surcharger cette méthode pour appliquer
+	 * une projection différente, sans changer la logique de stockage
+	 * de la tilemap.
+	 */
+	protected void updateVerticesForCell(
+			float[] vertices,
+			int pos,
+			float x1,
+			float y1,
+			float x2,
+			float y2,
+			RectF uv
+	) {
+		vertices[0] = x1;
+		vertices[1] = y1;
+		vertices[2] = uv.left;
+		vertices[3] = uv.top;
+
+		vertices[4] = x2;
+		vertices[5] = y1;
+		vertices[6] = uv.right;
+		vertices[7] = uv.top;
+
+		vertices[8] = x2;
+		vertices[9] = y2;
+		vertices[10] = uv.right;
+		vertices[11] = uv.bottom;
+
+		vertices[12] = x1;
+		vertices[13] = y2;
+		vertices[14] = uv.left;
+		vertices[15] = uv.bottom;
+	}
 
 	@Override
 	public void draw() {
